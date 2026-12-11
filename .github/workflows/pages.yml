@@ -37,7 +37,7 @@ jobs:
         with:
           tool: trunk
 
-      - name: Build (release profile: opt-level 3, fat LTO, stripped; trunk then runs wasm-opt)
+      - name: build
         run: |
           repo="${GITHUB_REPOSITORY#*/}"
           # user/org pages live at the root, project pages under /<repo>/
