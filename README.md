@@ -2,7 +2,7 @@
 
 Infinite-canvas reference board. Rust · egui/eframe 0.38 · rkyv (scenes) · serde+TOML (config) · `image` (decoding).
 
-    cargo run --release            # optionally: cargo run --release -- board.rboard pic.png
+    cargo run --release           # optionally: cargo run --release -- board.rboard pic.png
 
 ## Controls
 | Input | Action |
