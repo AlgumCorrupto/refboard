@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reference Board</title>
+  <link data-trunk rel="rust" data-bin="refboard" data-wasm-opt="2" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; }
+    @media (prefers-color-scheme: light) { html, body { background: #f8f8f8; } }
+    canvas { display: block; width: 100%; height: 100%; }
+    #loading_text {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-family: sans-serif; color: #888;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="the_canvas_id"></canvas>
+  <div id="loading_text">Loading…</div>
+</body>
+</html>

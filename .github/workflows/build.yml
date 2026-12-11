@@ -1,0 +1,121 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+      - uses: rui314/setup-mold@v1
+      - run: cargo test --locked
+        env:
+          RUSTFLAGS: -C link-arg=-fuse-ld=mold
+
+  build:
+    needs: test
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            # mold: much faster linking than GNU ld, which matters a lot with fat LTO + codegen-units = 1
+            rustflags: -C link-arg=-fuse-ld=mold
+            exe: refboard
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            # static CRT: no VC++ redistributable needed on the user's machine
+            rustflags: -C target-feature=+crt-static
+            exe: refboard.exe
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            rustflags: ""
+            exe: refboard
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            rustflags: ""
+            exe: refboard
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: System libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+
+      - name: Install mold (Linux)
+        if: runner.os == 'Linux'
+        uses: rui314/setup-mold@v1
+
+      # opt-level 3, fat LTO, 1 codegen unit, panic=abort and symbol stripping come from [profile.release]
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          out="refboard-${{ matrix.name }}"
+          mkdir "$out"
+          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" README.md "$out/"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a "$out.zip" "$out"
+            echo "ASSET=$out.zip" >> "$GITHUB_ENV"
+          else
+            tar czf "$out.tar.gz" "$out"
+            echo "ASSET=$out.tar.gz" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: refboard-${{ matrix.name }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

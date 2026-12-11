@@ -1,0 +1,45 @@
+[package]
+name = "refboard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[dependencies]
+# glow instead of the default wgpu: we only draw textured quads, so the much lighter GL backend is plenty.
+# accesskit / clipboard / links / system_fonts / web_screen_reader are left off.
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+# Only the formats the import dialog advertises; no avif (encode-only), farbfeld or rayon.
+image = { version = "0.25", default-features = false, features = [
+    "png", "jpeg", "webp", "gif", "bmp", "tiff", "tga", "qoi", "ico", "hdr", "exr", "pnm", "dds",
+] }
+# File dialogs; the per-platform backend features are set in the target tables below.
+rfd = { version = "0.17", default-features = false }
+rkyv = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+
+# Native only.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+directories = "6"
+pollster = "0.4"
+# XDG portal dialogs only (no gtk3, no wayland parent-window glue; the app runs on XWayland by default).
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
+
+# Web build (trunk).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement"] }
+# ahash -> getrandom needs an explicit backend on wasm32-unknown-unknown
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+# Image decoding/resizing is painfully slow at opt-level 0.
+[profile.dev.package."*"]
+opt-level = 3
